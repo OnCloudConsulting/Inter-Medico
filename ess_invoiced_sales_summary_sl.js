@@ -178,7 +178,7 @@ define(['N/search', 'N/file', 'N/runtime', 'N/format', 'N/url', 'N/ui/serverWidg
         /**
          * Compact dashboard view (loaded in an iframe by the portlet script).
          * Rows = Daily / MTD / QTD / YTD; columns = CY, LY, Var $, Var %.
-         * Amounts are abbreviated ($1.92M) with the exact figure on hover.
+         * Amounts are whole dollars.
          */
         function renderPortlet(ctx, cfg, asOf) {
             const P = buildPeriods(asOf);
@@ -189,7 +189,7 @@ define(['N/search', 'N/file', 'N/runtime', 'N/format', 'N/url', 'N/ui/serverWidg
             const top = (href, inner, title) =>
                 `<a href="${esc(href)}" target="_top"${title ? ` title="${esc(title)}"` : ''}>${inner}</a>`;
             const amt = (pid) => top(link({ action: 'detail', p: pid, asof: key(asOf) }),
-                short(t[pid]), `${P[pid].label} ${rng(P[pid])}: ${money(t[pid])}`);
+                money(t[pid]), `${P[pid].label} ${rng(P[pid])}`);
 
             const row = (label, pid, lyPid) => {
                 const diff = lyPid ? t[pid] - t[lyPid] : null;
@@ -198,7 +198,7 @@ define(['N/search', 'N/file', 'N/runtime', 'N/format', 'N/url', 'N/ui/serverWidg
                     <td class="l"><b>${label}</b><span class="rg">${rng(P[pid])}</span></td>
                     <td class="cy">${amt(pid)}</td>
                     <td>${lyPid ? amt(lyPid) : '<span class="muted">—</span>'}</td>
-                    <td class="vd ${diff === null ? '' : (diff < 0 ? 'down' : 'up')}">${diff === null ? '<span class="muted">—</span>' : esc(short(diff, true))}</td>
+                    <td class="vd ${diff === null ? '' : (diff < 0 ? 'down' : 'up')}">${diff === null ? '<span class="muted">—</span>' : esc(money(diff, true))}</td>
                     <td>${lyPid ? varChip(p) : '<span class="muted">—</span>'}</td>
                 </tr>`;
             };
@@ -681,12 +681,14 @@ ${warn}
         }
 
         const num = v => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
-        const r2 = n => (Math.round(n * 100) / 100).toFixed(2);
+        const r2 = n => String(Math.round(n) || 0);          // CSV: whole dollars
         const pct = (a, b) => (b ? (a - b) / Math.abs(b) : null);
         const pctCsv = p => (p === null ? '' : (p * 100).toFixed(1) + '%');
 
+        /** Sales values display rounded to the nearest dollar (totals are summed before rounding). */
         function money(n, signed, noSymbol) {
-            const abs = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            n = Math.round(n) || 0;
+            const abs = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
             const sym = noSymbol ? '' : '$';
             if (n < 0) return '-' + sym + abs;
             return (signed && n > 0 ? '+' : '') + sym + abs;
